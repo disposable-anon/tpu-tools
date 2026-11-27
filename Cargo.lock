@@ -9551,6 +9551,7 @@ dependencies = [
  "solana-leader-schedule",
  "solana-native-token",
  "solana-pubkey 4.4.0",
+ "solana-net-utils",
  "solana-rpc-client",
  "solana-rpc-client-api",
  "solana-sdk-ids",
