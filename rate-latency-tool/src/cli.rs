@@ -3,8 +3,8 @@ use {
     solana_clap_v3_utils::input_parsers::parse_url,
     solana_commitment_config::CommitmentConfig,
     solana_tpu_tools_common::cli::{
-        LeaderTracker, ReadAccounts, parse_and_normalize_url, parse_balance,
-        parse_duration_ms, parse_duration_sec,
+        LeaderTracker, ReadAccounts, parse_and_normalize_url, parse_balance, parse_duration_ms,
+        parse_duration_sec,
     },
     std::{net::SocketAddr, num::NonZeroUsize, path::PathBuf},
     tokio::time::Duration,

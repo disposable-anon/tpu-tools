@@ -29,10 +29,7 @@ use {
     solana_tpu_client_next::{client_builder::ClientBuilderError, leader_updater::LeaderUpdater},
     std::{net::SocketAddr, path::PathBuf, sync::Arc},
     thiserror::Error,
-    tokio::{
-        sync::watch,
-        time::{Duration, sleep},
-    },
+    tokio::time::{Duration, sleep, timeout},
     tokio_util::sync::CancellationToken,
 };
 
@@ -454,22 +451,20 @@ async fn create_accounts(
     let mut num_send_batch_attempts = 0;
     let mut num_continuous_failed_attempts = 0;
 
-    let blockhash = loop {
-        if num_continuous_failed_attempts >= max_continuos_failed_attempts {
-            return vec![];
-        }
-
-        if let Ok(bh) = rpc_client.get_latest_blockhash().await {
-            break bh;
-        }
-        num_continuous_failed_attempts += 1;
-        sleep(ACCOUNT_CREATION_SLEEP_INTERVAL).await;
+    let initial_wait = ACCOUNT_CREATION_SLEEP_INTERVAL
+        .saturating_mul(u32::try_from(max_continuos_failed_attempts).unwrap_or(u32::MAX));
+    let updater_cancel = CancellationToken::new();
+    let _updater_guard = updater_cancel.clone().drop_guard();
+    let start_updater = BlockhashUpdater::spawn(
+        rpc_client.clone(),
+        rpc_client.commitment(),
+        None,
+        updater_cancel,
+    );
+    let Ok(Ok((blockhash_receiver, _updater_task))) = timeout(initial_wait, start_updater).await
+    else {
+        return created_accounts;
     };
-
-    let (blockhash_sender, blockhash_receiver) = watch::channel(blockhash);
-    let blockhash_updater = BlockhashUpdater::new(rpc_client.clone(), blockhash_sender);
-
-    tokio::spawn(async move { blockhash_updater.run().await });
 
     while created_accounts.len() < num_accounts {
         let num_created_accounts = created_accounts.len();
@@ -481,7 +476,7 @@ async fn create_accounts(
             break;
         }
 
-        let blockhash = *blockhash_receiver.borrow();
+        let (blockhash, _) = *blockhash_receiver.borrow();
 
         let current_batch_size =
             calculate_batch_size(num_accounts, num_created_accounts, num_send_batch_attempts);

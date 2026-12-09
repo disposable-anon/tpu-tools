@@ -25,9 +25,7 @@ use {
     solana_test_validator::TestValidatorGenesis,
     solana_tpu_client_next::SendTransactionStats,
     solana_tpu_tools_common::{
-        accounts_creator::Transport,
-        accounts_file::create_ephemeral_accounts,
-        cli::LeaderTracker,
+        accounts_creator::Transport, accounts_file::create_ephemeral_accounts, cli::LeaderTracker,
     },
     spl_memo_interface::v3::id as spl_memo_id,
     std::{

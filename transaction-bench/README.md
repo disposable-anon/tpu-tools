@@ -23,8 +23,8 @@ uses the benchmark's leader tracker configuration and connection limit, along
 with the first endpoint's bind IP (port 0) and stake identity.
 
 If creation stalls for 60 seconds without a newly finalized payer, or the TPU
-client closes, creation fails. API-level cancellation stops new work, waits for
-outstanding RPC operations, and shuts down gracefully. On failure or cancellation, finalized
+client closes, creation fails. API-level cancellation stops the blockhash updater
+and lets outstanding transaction status requests finish. On failure or cancellation, finalized
 payers are saved to `accounts-dump-<timestamp>.json` and pending payers to
 `accounts-unconfirmed-<timestamp>.json`. Keep both files: pending transfers may
 still land. Expiry-based re-signing can occasionally fund a payer twice; the
