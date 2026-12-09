@@ -17,9 +17,10 @@ fallback yet. Use `--account-creation-transport rpc` for the existing RPC fundin
 behavior.
 
 This tool targets Alpenglow clusters only, with a fixed 200 ms block/slot time.
-During `run`, creation shares the benchmark's leader tracker,
-uses its bind IP with port 0, and reuses its fanout, connection limit, and stake
-identity (the first endpoint for transaction-bench).
+During `run`, TPU account creation uses a fixed fanout of 1. The
+`--send-fanout` option applies only to benchmark transactions. Account creation
+uses the benchmark's leader tracker configuration and connection limit, along
+with the first endpoint's bind IP (port 0) and stake identity.
 
 If creation stalls for 60 seconds without a newly finalized payer, or the TPU
 client closes, creation fails. API-level cancellation stops new work, waits for

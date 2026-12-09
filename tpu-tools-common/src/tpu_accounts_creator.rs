@@ -30,6 +30,46 @@ use {
     tokio_util::sync::CancellationToken,
 };
 
+pub(crate) async fn create(
+    rpc_client: Arc<RpcClient>,
+    authority: Keypair,
+    num_payers: usize,
+    balance: u64,
+    transport: TpuTransport,
+) -> Result<AccountsFile, Error> {
+    let TpuTransport {
+        leader_updater,
+        bind,
+        stake_identity,
+        leader_send_fanout,
+        max_connections,
+        config,
+        cancel,
+    } = transport;
+    config.validate()?;
+    if cancel.is_cancelled() {
+        return Err(Error::CreateAccountFailure);
+    }
+    let mut state = CreationState::new(num_payers, config.resend_interval(leader_send_fanout));
+    let socket = bind_to(bind.ip(), bind.port()).map_err(Error::Bind)?;
+    let (sender, client) = ClientBuilder::new(leader_updater)
+        .bind_socket(socket)
+        .identity(stake_identity.as_ref())
+        .leader_send_fanout(leader_send_fanout)
+        .max_cache_size(NonZero::new(max_connections).unwrap())
+        .sender_channel_size(config.max_in_flight_transactions)
+        .build()?;
+    state
+        .run(&rpc_client, &authority, balance, &sender, &config, &cancel)
+        .await;
+    let result = state.finish(Path::new("."));
+    drop(sender);
+    if let Err(err) = client.shutdown().await {
+        warn!("Account-creation TPU client shutdown failed: {err}");
+    }
+    result
+}
+
 struct PendingTransaction {
     transaction: VersionedTransaction,
     group: usize,
@@ -369,46 +409,6 @@ impl CreationState {
             }
         }
     }
-}
-
-pub(crate) async fn create(
-    rpc_client: Arc<RpcClient>,
-    authority: Keypair,
-    num_payers: usize,
-    balance: u64,
-    transport: TpuTransport,
-) -> Result<AccountsFile, Error> {
-    let TpuTransport {
-        leader_updater,
-        bind,
-        stake_identity,
-        leader_send_fanout,
-        max_connections,
-        config,
-        cancel,
-    } = transport;
-    config.validate()?;
-    if cancel.is_cancelled() {
-        return Err(Error::CreateAccountFailure);
-    }
-    let mut state = CreationState::new(num_payers, config.resend_interval(leader_send_fanout));
-    let socket = bind_to(bind.ip(), bind.port()).map_err(Error::Bind)?;
-    let (sender, client) = ClientBuilder::new(leader_updater)
-        .bind_socket(socket)
-        .identity(stake_identity.as_ref())
-        .leader_send_fanout(leader_send_fanout)
-        .max_cache_size(NonZero::new(max_connections).unwrap())
-        .sender_channel_size(config.max_in_flight_transactions)
-        .build()?;
-    state
-        .run(&rpc_client, &authority, balance, &sender, &config, &cancel)
-        .await;
-    let result = state.finish(Path::new("."));
-    drop(sender);
-    if let Err(err) = client.shutdown().await {
-        warn!("Account-creation TPU client shutdown failed: {err}");
-    }
-    result
 }
 
 #[cfg(test)]
